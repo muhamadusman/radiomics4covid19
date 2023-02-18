@@ -8,6 +8,7 @@ Pretrained weights from a different dataset must be added to ehnace the learning
 The dataset used to pretrain the weights is public and is accessable on the given link (https://www.kaggle.com/paultimothymooney/chest-xray-pneumonia)
 
 The code can be executed in 3 different configurations where it can be targeted only for Images, only for Clinical Images or for Combined (Images + Clinical) Data, The Desired option can be selected from code line 154 to 160
+![architectue](articture.jpeg)
 
 Requirements: - Python3 
               - tensorflow = 1.4
