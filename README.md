@@ -1,23 +1,133 @@
-main.m contains a deep model to classify the prognosis of COVID-19 patients between "serious" and "mild" cases from a single chest x-ray image and some personal and clinical information, as provided by the CDI database (not present here). The different methods of the class include data preparation, database adaptation and training itself.
+<div align="center">
 
-The Code includes a Test code as well but the model needs to be trained first and then test can be executed which in return will give a confusion matrix
+# Radiomics for COVID-19
 
-WARNING: it requires folder with CSV files containig the names of the images along with the labels in the corresponding next column each for Train, test and Validation 
+**Predicting mild or severe COVID-19 outcomes from chest x-rays and clinical data**
 
-Pretrained weights from a different dataset must be added to ehnace the learning process of the ResNet Model. To help the pretrained weights are uploaded in split arcive which can be downloaded and then used. 
-The dataset used to pretrain the weights is public and is accessable on the given link (https://www.kaggle.com/paultimothymooney/chest-xray-pneumonia)
+[![Paper](https://img.shields.io/badge/Paper-Medical%20Image%20Analysis-c0392b)](https://doi.org/10.1016/j.media.2021.102216)
+[![arXiv](https://img.shields.io/badge/arXiv-2012.06531-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2012.06531)
+[![Keras 2.1.5](https://img.shields.io/badge/Keras-2.1.5-d00000?logo=keras&logoColor=white)](https://keras.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f)](LICENSE.txt)
 
-The code can be executed in 3 different configurations where it can be targeted only for Images, only for Clinical Images or for Combined (Images + Clinical) Data, The Desired option can be selected from code line 154 to 160
-![architectue](articture.jpeg)
+[Overview](#overview) · [Architecture](#architecture) · [Getting started](#getting-started) · [Model options](#model-options) · [Citation](#citation) · [Credits](#credits)
 
-Requirements: - Python3 
-              - tensorflow = 1.4
-              - keras = 2.1.5
+</div>
 
-WARNING: file names of images should match the corresponding entries in the .xls file. If you plan to modify the images (e.g. for pre-processing reasons), please take care to ensure that the correspondance is kept by either keeping file names unchanged or properly updating the .xls file.
+## Overview
 
-WARNING: depending on your machine, you might receive GPU out of memory errors. If that is the case, try reducing batch size (line 33 of main.py)
+Early in the pandemic, hospitals needed to identify patients at risk of a severe outcome, such as intensive care or death. Chest x-rays are fast, widely available and use less radiation than CT.
 
-Database, algorithm and alternative approaches are described in detail in the paper "AIforCOVID: predicting the clinical outcomes in patients with COVID-19 applying AI to chest-X-rays. An Italian multicentre study", available at https://arxiv.org/abs/2012.06531
+This repository contains the deep learning code used in our [Italian multicentre study](https://doi.org/10.1016/j.media.2021.102216) (Medical Image Analysis, 2021). The study collected data from 820 patients at six hospitals in spring 2020. The model classifies each patient as **mild** or **severe** using a chest x-ray, clinical information, or both.
 
-Database is available upon request at https://aiforcovid.radiomica.it/
+<p align="center">
+  <img src="images/overview.png" width="900" alt="Model overview. The image branch passes a chest x-ray through a ResNet50 pretrained on pneumonia x-rays and a dense layer. The clinical branch passes 34 clinical values through dense layers of 32, 16 and 12 units. Both branches are combined to predict a mild or severe outcome.">
+  <br>
+  <sub>Overview of the combined model. The x-ray and heatmap are illustrative examples from different patients.</sub>
+</p>
+
+> [!IMPORTANT]
+> This is research code. It is not a medical device and is not intended for clinical use.
+
+## Architecture
+
+The figure below shows the detailed architecture, with example heatmaps of the regions that contribute most to the prediction. Some layer sizes in `main.py` differ from the figure.
+
+<p align="center">
+  <img src="articture.jpeg" width="850" alt="Detailed architecture. Clinical information passes through three dense layers and chest x-rays pass through ResNet-50 with dense and dropout layers. The two are concatenated and classified. Below are four chest x-rays with heatmaps over the lungs.">
+</p>
+
+## Getting started
+
+### 1. Install
+
+TensorFlow 1.4 needs an older Python version, such as 3.6.
+
+```bash
+git clone https://github.com/muhamadusman/radiomics4covid19.git
+cd radiomics4covid19
+pip install tensorflow==1.4 keras==2.1.5 scikit-learn==0.22.2 matplotlib==3.0.3 opencv-python numpy pandas h5py pydot
+```
+
+Plotting the model also requires [Graphviz](https://graphviz.org/download/).
+
+### 2. Get the data
+
+The study data is not included. It is available on request from the [dataset website](https://aiforcovid.radiomica.it/). Arrange your files like this:
+
+```text
+Data/
+├── Clinical_Info.csv
+└── data_files/
+    ├── Train.csv
+    ├── Val.csv
+    └── Test.csv
+```
+
+- **`Train.csv`, `Val.csv` and `Test.csv`** need the columns `FileName` (image path), `Label` (0 or 1) and `ClassName`. Write each path with two folders and a three-letter extension, such as `Data/images/patient01.png`.
+- **`Clinical_Info.csv`** needs the image name without its extension in the third column, followed by 34 numeric clinical values. It is required for every model option.
+
+> [!WARNING]
+> Image names must match the entries in `Clinical_Info.csv`. If you rename images, update the file too.
+
+### 3. Add the pretrained weights
+
+The ResNet50 weights were pretrained on the public [chest x-ray pneumonia dataset](https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia). They are included as a split archive, which you can extract with [7-Zip](https://www.7-zip.org/):
+
+```bash
+7z x Weights-ReNet50-CDI.h5.7z.001
+mkdir -p FineTune
+mv Weights-ReNet50-CDI.h5 FineTune/PreTrained_weights.h5
+```
+
+### 4. Train and test
+
+```bash
+python main.py
+```
+
+The script trains the model, then tests the best version and prints a confusion matrix, precision, recall and accuracy.
+
+| Folder | Contents |
+| --- | --- |
+| `Saved_Model/` | Best and final model weights |
+| `Saved_Images/` | Model diagram and learning curves |
+| `Results/` | Confusion matrix values |
+
+If you run out of GPU memory, reduce `batch_size` at the top of `main.py`.
+
+## Model options
+
+Choose what the model uses by uncommenting one definition of `x` in `Train_Model`, and commenting out the others:
+
+| Option | Input |
+| --- | --- |
+| Combined | Chest x-ray and clinical data |
+| Clinical only | Clinical data |
+| Images only (default) | Chest x-ray |
+
+The earlier MATLAB implementation is in [`Old MATLAB version`](Old%20MATLAB%20version).
+
+## Citation
+
+If you use this code in your research, please cite our paper:
+
+```bibtex
+@article{soda2021aiforcovid,
+  title     = {{AIforCOVID}: Predicting the clinical outcomes in patients with {COVID-19} applying {AI} to chest-{X}-rays. {An} {Italian} multicentre study},
+  author    = {Soda, Paolo and D'Amico, Natascha Claudia and Tessadori, Jacopo and Valbusa, Giovanni and Guarrasi, Valerio and Bortolotto, Chandra and Akbar, Muhammad Usman and Sicilia, Rosa and Cordelli, Ermanno and Fazzini, Deborah and Cellina, Michaela and Oliva, Giancarlo and Callea, Giovanni and Panella, Silvia and Cariati, Maurizio and Cozzi, Diletta and Miele, Vittorio and Stellato, Elvira and Carrafiello, Gianpaolo and Castorani, Giulia and Simeone, Annalisa and Preda, Lorenzo and Iannello, Giulio and Del Bue, Alessio and Tedoldi, Fabio and Al{\'i}, Marco and Sona, Diego and Papa, Sergio},
+  journal   = {Medical Image Analysis},
+  volume    = {74},
+  pages     = {102216},
+  year      = {2021},
+  publisher = {Elsevier},
+  doi       = {10.1016/j.media.2021.102216}
+}
+```
+
+## Credits
+
+This repository is a fork of [IIT-PAVIS/radiomics4covid19](https://github.com/IIT-PAVIS/radiomics4covid19), developed by [Muhammad Usman Akbar](https://github.com/muhamadusman) and [Jacopo Tessadori](https://github.com/jtessadori) at the PAVIS research line of the Istituto Italiano di Tecnologia (IIT).
+
+## License
+
+Released under the [MIT License](LICENSE.txt). Copyright (c) 2020 IIT PAVIS.
